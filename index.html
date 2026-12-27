@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Livraria Secreta — Estante Virtual &amp; Controle de Leitura</title>
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- Fundo animado com pequenos livros caindo nas cores das capas -->
+  <canvas id="falling-books-canvas" aria-hidden="true"></canvas>
+
+  <!-- Cabeçalho Principal -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <img src="assets/logo.svg" alt="Logo Livraria Secreta" class="brand-emblem-img" />
+        <div>
+          <h1 class="brand-title">Livraria Secreta</h1>
+          <p class="brand-subtitle">Estante Virtual</p>
+        </div>
+      </div>
+
+      <nav class="main-nav" aria-label="Navegação principal">
+        <button class="nav-btn active" data-view="shelf" id="nav-shelf">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+          <span>Estante</span>
+        </button>
+        <button class="nav-btn" data-view="series" id="nav-series">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+          <span>Séries</span>
+        </button>
+        <button class="nav-btn" data-view="stats" id="nav-stats">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+          <span>Estatísticas</span>
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="btn btn-sparkle active" id="btn-falling-toggle" title="Pausar ou ativar chuva de livros e estrelas" aria-label="Pausar ou ativar animação de fundo" aria-pressed="true">
+          <span aria-hidden="true">✨</span>
+        </button>
+        <button class="btn btn-amber" id="btn-theme-toggle" title="Alternar entre Modo Escuro e Modo Claro" aria-label="Alternar tema">
+          <span id="theme-toggle-icon" aria-hidden="true">☀️</span>
+          <span class="hide-sm" id="theme-toggle-label">Claro</span>
+        </button>
+        <button class="btn btn-slate" id="btn-backup" title="Exportar ou importar backup JSON">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span class="hide-sm">Backup</span>
+        </button>
+        <button class="btn btn-crimson" id="btn-add-book">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span>Novo Livro</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- ==================== VIEW: ESTANTE ==================== -->
+    <section id="view-shelf" class="view-section active">
+      <!-- Barra de Status & Busca -->
+      <div class="shelf-toolbar">
+        <div class="status-tabs" role="tablist" aria-label="Filtrar por status">
+          <button class="status-tab active" data-status="all">Todos <span class="tab-count" id="count-all">0</span></button>
+          <button class="status-tab" data-status="reading">Lendo agora <span class="tab-count" id="count-reading">0</span></button>
+          <button class="status-tab" data-status="tbr">Fila (TBR) <span class="tab-count" id="count-tbr">0</span></button>
+          <button class="status-tab" data-status="read_year">Lidos em <span id="current-year-label">2026</span> <span class="tab-count" id="count-read_year">0</span></button>
+          <button class="status-tab" data-status="favorites">❤️ Favoritos <span class="tab-count" id="count-favorites">0</span></button>
+        </div>
+
+        <div class="search-sort-row">
+          <div class="search-box">
+            <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="search-input" placeholder="Buscar por título, autor, gênero ou trope..." autocomplete="off" />
+            <button id="clear-search" class="clear-search-btn hidden" aria-label="Limpar busca">×</button>
+          </div>
+
+          <div class="toolbar-right-controls">
+            <select id="sort-select" class="select-input" aria-label="Ordenar livros">
+              <option value="recent">Mais recentes</option>
+              <option value="rating">Maior avaliação</option>
+              <option value="spice">Maior nível de Spice</option>
+              <option value="progress">Maior progresso</option>
+              <option value="title">Título (A–Z)</option>
+            </select>
+
+            <button class="btn btn-slate" id="btn-toggle-all-details" title="Abrir ou fechar os detalhes de todos os livros visíveis">
+              <span id="toggle-all-details-label">Abrir todos ▼</span>
+            </button>
+
+            <button class="btn btn-sage" id="toggle-filters-btn" aria-expanded="false">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+              <span id="toggle-filters-label">Filtros ▼</span>
+              <span class="filter-badge hidden" id="active-filter-count">0</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Painel de Filtros Personalizados (Minimizado por padrão) -->
+      <aside class="filters-panel hidden" id="filters-panel">
+        <div class="filters-panel-header">
+          <span class="filters-panel-title">Filtros personalizados</span>
+          <button type="button" class="mini-btn" id="minimize-filters-btn" title="Minimizar painel de filtros">Minimizar ▲</button>
+        </div>
+        <div class="filters-grid">
+          <!-- Formato -->
+          <div class="filter-group">
+            <label class="filter-label">Formato</label>
+            <div class="chip-row" id="filter-format-chips">
+              <button class="chip active" data-format="all">Todos</button>
+              <button class="chip" data-format="Kindle">📱 Kindle</button>
+              <button class="chip" data-format="Físico">📖 Físico</button>
+              <button class="chip" data-format="Mangá EPUB">⚡ Mangá EPUB</button>
+              <button class="chip" data-format="Mangá PDF">📄 Mangá PDF</button>
+            </div>
+          </div>
+
+          <!-- Nível de Spice -->
+          <div class="filter-group">
+            <label class="filter-label">Nível de Spice</label>
+            <div class="chip-row" id="filter-spice-chips">
+              <button class="chip active" data-spice="all">Qualquer</button>
+              <button class="chip" data-spice="0">Sem spice</button>
+              <button class="chip" data-spice="1">🌶️ 1+</button>
+              <button class="chip" data-spice="2">🌶️ 2+</button>
+              <button class="chip" data-spice="3">🌶️ 3+</button>
+              <button class="chip" data-spice="4">🌶️ 4+</button>
+              <button class="chip" data-spice="5">🌶️ 5</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tropes -->
+        <div class="filter-group filter-group-full">
+          <div class="filter-label-row">
+            <label class="filter-label">Tropes <span class="label-hint">(selecione uma ou mais)</span></label>
+          </div>
+          <div class="chip-row chip-row-wrap" id="filter-trope-chips"></div>
+        </div>
+
+        <!-- Gatilhos (Trigger Warnings) -->
+        <div class="filter-group filter-group-full">
+          <div class="filter-label-row">
+            <label class="filter-label">Gatilhos (Trigger Warnings)</label>
+            <div class="trigger-mode-switch">
+              <button class="mode-pill active" data-trigger-mode="exclude" id="trigger-mode-exclude" title="Esconder livros que tenham os gatilhos marcados">Ocultar livros com</button>
+              <button class="mode-pill" data-trigger-mode="include" id="trigger-mode-include" title="Mostrar apenas livros que tenham os gatilhos marcados">Apenas livros com</button>
+            </div>
+          </div>
+          <div class="chip-row chip-row-wrap" id="filter-trigger-chips"></div>
+        </div>
+
+        <div class="filters-footer">
+          <span class="results-summary" id="results-summary">Mostrando 0 livros</span>
+          <button class="btn-link" id="reset-filters-btn">Limpar todos os filtros</button>
+        </div>
+      </aside>
+
+      <!-- Grade de Capas -->
+      <div class="books-grid" id="books-grid"></div>
+
+      <!-- Estado vazio -->
+      <div class="empty-state hidden" id="empty-state">
+        <div class="empty-icon">🕯️</div>
+        <h3>Nenhum livro encontrado</h3>
+        <p>Tente ajustar seus filtros de tropes, spice ou gatilhos — ou adicione uma nova leitura à sua estante.</p>
+        <div class="empty-actions">
+          <button class="btn btn-coffee" id="empty-reset-btn">Limpar filtros</button>
+          <button class="btn btn-crimson" id="empty-add-btn">+ Adicionar livro</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW: SÉRIES / SAGAS ==================== -->
+    <section id="view-series" class="view-section">
+      <div class="stats-header">
+        <div>
+          <h2 class="section-title">Séries &amp; Sagas</h2>
+          <p class="section-subtitle">Veja o progresso de cada saga, volumes lidos e quais já estão completas.</p>
+        </div>
+        <div class="chip-row" id="series-filter-chips">
+          <button class="chip active" data-series-filter="all">Todas</button>
+          <button class="chip" data-series-filter="complete">✓ Saga Completa</button>
+          <button class="chip" data-series-filter="ongoing">⏳ Em andamento</button>
+          <button class="chip" data-series-filter="pending">Com volumes pendentes</button>
+        </div>
+      </div>
+
+      <div class="series-grid" id="series-grid"></div>
+    </section>
+
+    <!-- ==================== VIEW: ESTATÍSTICAS ==================== -->
+    <section id="view-stats" class="view-section">
+      <div class="stats-header">
+        <div>
+          <h2 class="section-title">Resumo Visual de Leitura</h2>
+          <p class="section-subtitle">Acompanhe seu ritmo mensal, gêneros, tropes e autores favoritos.</p>
+        </div>
+        <div class="stats-year-picker">
+          <label for="stats-year-select" class="filter-label">Ano:</label>
+          <select id="stats-year-select" class="select-input"></select>
+        </div>
+      </div>
+
+      <!-- Cards de KPIs -->
+      <div class="kpi-grid" id="kpi-grid"></div>
+
+      <!-- Gráfico Mensal -->
+      <div class="stats-card">
+        <div class="stats-card-header">
+          <h3>Livros lidos por mês</h3>
+          <span class="stats-pill" id="stats-monthly-total">0 no ano</span>
+        </div>
+        <div class="monthly-chart" id="monthly-chart"></div>
+      </div>
+
+      <!-- Grade de Rankings -->
+      <div class="stats-two-col">
+        <div class="stats-card">
+          <div class="stats-card-header">
+            <h3>Gêneros mais lidos</h3>
+            <span class="stats-hint">por livros lidos</span>
+          </div>
+          <div class="rank-list" id="stats-genres"></div>
+        </div>
+
+        <div class="stats-card">
+          <div class="stats-card-header">
+            <h3>Autores favoritos</h3>
+            <span class="stats-hint">leituras e nota média</span>
+          </div>
+          <div class="rank-list" id="stats-authors"></div>
+        </div>
+      </div>
+
+      <div class="stats-two-col">
+        <div class="stats-card">
+          <div class="stats-card-header">
+            <h3>Tropes mais lidas</h3>
+            <span class="stats-hint">suas obsessões literárias</span>
+          </div>
+          <div class="rank-list" id="stats-tropes"></div>
+        </div>
+
+        <div class="stats-card">
+          <div class="stats-card-header">
+            <h3>Formatos na estante</h3>
+            <span class="stats-hint">Kindle, físico e mangás</span>
+          </div>
+          <div class="rank-list" id="stats-formats"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== MODAL: ADICIONAR / EDITAR LIVRO ==================== -->
+  <div class="modal-backdrop hidden" id="book-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <h2 id="modal-title">Novo Livro</h2>
+        <button class="icon-btn" id="close-book-modal" aria-label="Fechar modal">×</button>
+      </div>
+
+      <form id="book-form" class="modal-body">
+        <input type="hidden" id="book-id" />
+
+        <!-- Busca automática de capa e dados (Google Books / Open Library) -->
+        <div class="book-lookup-box">
+          <label for="book-lookup-input" class="lookup-label">🔍 Busca automática de capa e dados (Título ou ISBN)</label>
+          <div class="tag-input-row">
+            <input type="text" id="book-lookup-input" class="text-input" placeholder="Ex.: Quarta Asa, 9788584391325, ACOTAR..." autocomplete="off" />
+            <button type="button" class="btn btn-slate btn-sm" id="book-lookup-btn">Buscar</button>
+          </div>
+          <div id="book-lookup-status" class="lookup-status hidden"></div>
+          <div id="book-lookup-results" class="lookup-results hidden"></div>
+        </div>
+
+        <div class="form-top-layout">
+          <!-- Preview da Capa -->
+          <div class="cover-editor">
+            <div class="cover-preview" id="cover-preview">
+              <span class="cover-preview-title" id="cover-preview-title">Sem Título</span>
+              <span class="cover-preview-author" id="cover-preview-author">Autor</span>
+            </div>
+            <label class="btn btn-coffee btn-sm cover-upload-label">
+              Enviar imagem
+              <input type="file" id="cover-file-input" accept="image/*" hidden />
+            </label>
+            <input type="url" id="book-cover-url" class="text-input text-input-sm" placeholder="Ou cole URL da capa..." />
+            <div class="gradient-swatches" id="gradient-swatches" title="Estilo de capa automático"></div>
+          </div>
+
+          <!-- Campos Principais -->
+          <div class="form-fields">
+            <div class="form-row-2">
+              <div class="field">
+                <label for="book-title">Título *</label>
+                <input type="text" id="book-title" class="text-input" required placeholder="Ex.: Haunting Adeline" />
+              </div>
+              <div class="field">
+                <label for="book-author">Autor(a) *</label>
+                <input type="text" id="book-author" class="text-input" required placeholder="Ex.: H. D. Carlton" />
+              </div>
+            </div>
+
+            <div class="form-row-3">
+              <div class="field">
+                <label for="book-genre">Gênero *</label>
+                <input type="text" id="book-genre" class="text-input" list="genre-suggestions" required placeholder="Dark Romance" />
+                <datalist id="genre-suggestions">
+                  <option value="Dark Romance"></option>
+                  <option value="Romantasia"></option>
+                  <option value="Romance Contemporâneo"></option>
+                  <option value="Fantasia Sombria"></option>
+                  <option value="Mangá Josei"></option>
+                  <option value="Mangá Seinen"></option>
+                  <option value="Mangá Shojo"></option>
+                  <option value="Suspense / Thriller"></option>
+                </datalist>
+              </div>
+              <div class="field">
+                <label for="book-format">Formato</label>
+                <select id="book-format" class="select-input">
+                  <option value="Kindle">Kindle</option>
+                  <option value="Físico">Físico</option>
+                  <option value="Mangá EPUB">Mangá EPUB</option>
+                  <option value="Mangá PDF">Mangá PDF</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="book-status">Status</label>
+                <select id="book-status" class="select-input">
+                  <option value="tbr">Fila (TBR)</option>
+                  <option value="reading">Lendo agora</option>
+                  <option value="read">Lido</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row-3">
+              <div class="field">
+                <label for="book-progress">Progresso (<span id="progress-val-label">0</span>%)</label>
+                <input type="range" id="book-progress" min="0" max="100" value="0" class="range-input" />
+              </div>
+              <div class="field">
+                <label for="book-read-month">Mês da leitura</label>
+                <select id="book-read-month" class="select-input">
+                  <option value="">Não definido</option>
+                  <option value="1">Janeiro</option>
+                  <option value="2">Fevereiro</option>
+                  <option value="3">Março</option>
+                  <option value="4">Abril</option>
+                  <option value="5">Maio</option>
+                  <option value="6">Junho</option>
+                  <option value="7">Julho</option>
+                  <option value="8">Agosto</option>
+                  <option value="9">Setembro</option>
+                  <option value="10">Outubro</option>
+                  <option value="11">Novembro</option>
+                  <option value="12">Dezembro</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="book-read-year">Ano da leitura</label>
+                <input type="number" id="book-read-year" class="text-input" min="2000" max="2035" value="2026" />
+              </div>
+            </div>
+
+            <div class="form-row-3">
+              <div class="field">
+                <label for="book-series">Série / Saga</label>
+                <input type="text" id="book-series" class="text-input" list="series-suggestions" placeholder="Ex.: O Povo do Ar" />
+                <datalist id="series-suggestions"></datalist>
+              </div>
+              <div class="field">
+                <label for="book-series-number">Volume (#)</label>
+                <input type="number" id="book-series-number" class="text-input" min="0" step="0.5" placeholder="Ex.: 1" />
+              </div>
+              <div class="field">
+                <label for="book-series-status">Status da Saga</label>
+                <select id="book-series-status" class="select-input">
+                  <option value="">Não definido</option>
+                  <option value="complete">✓ Saga Completa</option>
+                  <option value="ongoing">⏳ Em andamento</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row-3 align-end">
+              <div class="field">
+                <label>Nível de Spice</label>
+                <div class="spice-picker" id="spice-picker"></div>
+                <input type="hidden" id="book-spice" value="0" />
+              </div>
+              <div class="field">
+                <label for="book-rating">Avaliação (0 a 5 ★)</label>
+                <input type="number" id="book-rating" class="text-input" min="0" max="5" step="0.5" value="0" />
+              </div>
+              <div class="field checkbox-field">
+                <label class="checkbox-label">
+                  <input type="checkbox" id="book-favorite" />
+                  <span>❤️ Marcar como Favorito</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tropes -->
+        <div class="field">
+          <label>Tropes</label>
+          <div class="tag-input-row">
+            <input type="text" id="custom-trope-input" class="text-input" placeholder="Digite uma trope e pressione Enter..." />
+            <button type="button" class="btn btn-coffee btn-sm" id="add-trope-btn">Adicionar</button>
+          </div>
+          <div class="selected-tags" id="selected-tropes"></div>
+          <div class="suggested-tags" id="suggested-tropes"></div>
+        </div>
+
+        <!-- Gatilhos (Trigger Warnings) -->
+        <div class="field">
+          <label>Gatilhos / Trigger Warnings <span class="label-hint">(ficarão ocultos sob spoiler no card)</span></label>
+          <div class="tag-input-row">
+            <input type="text" id="custom-trigger-input" class="text-input" placeholder="Digite um gatilho e pressione Enter..." />
+            <button type="button" class="btn btn-coffee btn-sm" id="add-trigger-btn">Adicionar</button>
+          </div>
+          <div class="selected-tags" id="selected-triggers"></div>
+          <div class="suggested-tags" id="suggested-triggers"></div>
+        </div>
+
+        <!-- Notas / Citações -->
+        <div class="field">
+          <label for="book-notes">Notas pessoais / Citações favoritas</label>
+          <textarea id="book-notes" class="textarea-input" rows="2" placeholder="Anote uma citação marcante, capítulo favorito ou impressão sobre a leitura..."></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-danger hidden" id="delete-book-btn">Excluir</button>
+          <div class="modal-footer-right">
+            <button type="button" class="btn btn-coffee" id="cancel-book-btn">Cancelar</button>
+            <button type="submit" class="btn btn-crimson">Salvar Livro</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: BACKUP JSON ==================== -->
+  <div class="modal-backdrop hidden" id="backup-modal" role="dialog" aria-modal="true" aria-labelledby="backup-modal-title">
+    <div class="modal-dialog modal-sm">
+      <div class="modal-header">
+        <h2 id="backup-modal-title">Backup da Estante (JSON)</h2>
+        <button class="icon-btn" id="close-backup-modal" aria-label="Fechar modal">×</button>
+      </div>
+      <div class="modal-body backup-body">
+        <p class="backup-desc">Seus livros ficam salvos localmente no navegador. Exporte um arquivo JSON para guardar com segurança ou importar em outro dispositivo.</p>
+
+        <button class="btn btn-crimson btn-full" id="export-json-btn">
+          ⬇️ Exportar biblioteca (.json)
+        </button>
+
+        <div class="divider-line"><span>ou importar</span></div>
+
+        <label class="btn btn-coffee btn-full" style="text-align:center; cursor:pointer;">
+          ⬆️ Selecionar arquivo JSON para importar
+          <input type="file" id="import-json-input" accept="application/json,.json" hidden />
+        </label>
+
+        <div class="divider-line"><span>dados de exemplo</span></div>
+
+        <button class="btn-link danger-link" id="restore-demo-btn">Restaurar os 69 livros importados do Bookmory</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast de Feedback -->
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/stats.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
